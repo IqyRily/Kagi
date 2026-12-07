@@ -22,11 +22,10 @@
 ## Build from Source
 
 ```bash
-cd Kagi
 swift build -c release
 ```
 
-The compiled binary will be at `Kagi/.build/release/Kagi`.
+The compiled binary will be at `.build/release/Kagi`.
 
 ## Pairing with Apple Home
 
