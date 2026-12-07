@@ -2,3 +2,4 @@
 .build/
 Kagi/.build/
 *.log
+*.app/

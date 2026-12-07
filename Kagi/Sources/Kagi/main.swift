@@ -8,7 +8,38 @@ import Quartz
 
 // MARK: - Configuration & Logging
 
-let homeKitSetupCode = "031-45-154"
+let appSupportDir = FileManager.default.homeDirectoryForCurrentUser
+    .appendingPathComponent("Library/Application Support/Kagi")
+
+func loadOrCreateSetupCode() -> String {
+    let codeURL = appSupportDir.appendingPathComponent("setup_code.txt")
+    if let existing = try? String(contentsOf: codeURL, encoding: .utf8)
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+       existing.count == 10 {
+        return existing
+    }
+    // Generate a random 8-digit HomeKit setup code (XXX-XX-XXX), avoiding trivial sequences
+    let forbidden: Set<String> = [
+        "000-00-000", "111-11-111", "222-22-222", "333-33-333",
+        "444-44-444", "555-55-555", "666-66-666", "777-77-777",
+        "888-88-888", "999-99-999", "123-45-678", "876-54-321"
+    ]
+    var code: String
+    repeat {
+        let p1 = Int.random(in: 0...999)
+        let p2 = Int.random(in: 0...99)
+        let p3 = Int.random(in: 0...999)
+        code = String(format: "%03d-%02d-%03d", p1, p2, p3)
+    } while forbidden.contains(code)
+
+    try? FileManager.default.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
+    try? code.write(to: codeURL, atomically: true, encoding: .utf8)
+    return code
+}
+
+let homeKitSetupCode = loadOrCreateSetupCode()
+let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+let hostDisplayName = Host.current().localizedName ?? "Mac"
 let maxLogFileSizeBytes: UInt64 = 5 * 1024 * 1024 // 5 MB
 
 let logFileURL = FileManager.default.homeDirectoryForCurrentUser
@@ -177,37 +208,35 @@ func getVolumeAndMute() -> (volume: Int, muted: Bool) {
 
 // MARK: - HAP Accessories
 
-let appSupportDir = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Application Support/Kagi")
 try? FileManager.default.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
 let storage = FileStorage(filename: appSupportDir.appendingPathComponent("configuration.json").path)
 
 let lockAccessory = Accessory.LockMechanism(
-    info: Service.Info(name: "Macbook Lock", serialNumber: "ML-001", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0")
+    info: Service.Info(name: "Macbook Lock", serialNumber: "ML-001", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion)
 )
 
 let warmAccessory = Accessory.Lightbulb(
-    info: Service.Info(name: "Mode Hangat", serialNumber: "ML-002", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0")
+    info: Service.Info(name: "Mode Hangat", serialNumber: "ML-002", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion)
 )
 
 let brightnessAccessory = Accessory.Lightbulb(
-    info: Service.Info(name: "Kecerahan Layar", serialNumber: "ML-003", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0"),
+    info: Service.Info(name: "Kecerahan Layar", serialNumber: "ML-003", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion),
     type: .monochrome,
     isDimmable: true
 )
 
 let caffeinateAccessory = Accessory.Lightbulb(
-    info: Service.Info(name: "Keep Awake", serialNumber: "ML-004", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0")
+    info: Service.Info(name: "Keep Awake", serialNumber: "ML-004", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion)
 )
 
 let volumeAccessory = Accessory.Lightbulb(
-    info: Service.Info(name: "Volume Mac", serialNumber: "ML-005", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0"),
+    info: Service.Info(name: "Volume Mac", serialNumber: "ML-005", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion),
     type: .monochrome,
     isDimmable: true
 )
 
 let device = Device(
-    bridgeInfo: Service.Info(name: "Kagi", serialNumber: "KAGI-BRIDGE", manufacturer: "Rizki", model: "MacBook", firmwareRevision: "1.0.0"),
+    bridgeInfo: Service.Info(name: "Kagi (\(hostDisplayName))", serialNumber: "KAGI-BRIDGE", manufacturer: "Kagi", model: hostDisplayName, firmwareRevision: appVersion),
     setupCode: .override(homeKitSetupCode),
     storage: storage,
     accessories: [lockAccessory, warmAccessory, brightnessAccessory, caffeinateAccessory, volumeAccessory]
